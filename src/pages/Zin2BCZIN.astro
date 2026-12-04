@@ -35,10 +35,6 @@ const vault = {
       <section class="vault-card">
         <p class="vault-kicker">/Zin2BCZIN</p>
         <h1 class="vault-title">Locked Vault</h1>
-        <p class="vault-copy">Something is sealed in here. Only the right code opens it.</p>
-
-        <pre class="vault-cipher" aria-label="Encrypted payload">{vault.ct}</pre>
-
         <form class="vault-form" data-vault-form autocomplete="off">
           <label class="vault-label" for="vault-code">Code</label>
           <div class="vault-row">
@@ -138,17 +134,12 @@ const vault = {
         letter-spacing: 0.08em;
       }
       .vault-title {
-        margin: 0.25rem 0 0.5rem;
+        margin: 0.25rem 0 1.25rem;
         font-family: var(--display);
         font-weight: 400;
         font-size: clamp(1.8rem, 6vw, 2.6rem);
         line-height: 1.1;
       }
-      .vault-copy {
-        margin: 0 0 1.25rem;
-        color: var(--muted);
-      }
-      .vault-cipher,
       .vault-flag {
         margin: 0 0 1.25rem;
         padding: 0.85rem 1rem;
@@ -157,11 +148,6 @@ const vault = {
         font-size: 0.85rem;
         white-space: pre-wrap;
         word-break: break-all;
-      }
-      .vault-cipher {
-        color: var(--muted);
-        background: rgba(0, 0, 0, 0.28);
-        border: 1px dashed var(--line);
       }
       .vault-flag {
         margin: 1rem 0 0;
