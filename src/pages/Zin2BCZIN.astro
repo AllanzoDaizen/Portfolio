@@ -1,0 +1,224 @@
+---
+import "../styles/global.css";
+
+// Only ciphertext lives here. The key is derived from the visitor's input
+// (PBKDF2-SHA256 -> AES-256-GCM); a wrong code fails the GCM tag check.
+const vault = {
+  v: 1,
+  iter: 600000,
+  salt: "7JV3lu/l0oZ/CXuN9U1GKw==",
+  iv: "HLQ4XxVA3KdHZVx2",
+  ct: "irkbY7RmUmFE181+TuvUzOAerns6DWHnWrvJoDt/RGufaIiPFY1gQtgYtT8e62CQQu4="
+};
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#030b18" />
+    <title>Zin2BCZIN | BotNas</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="noise" aria-hidden="true"></div>
+
+    <main class="vault">
+      <section class="vault-card">
+        <p class="vault-kicker">/Zin2BCZIN</p>
+        <h1 class="vault-title">Locked Vault</h1>
+        <p class="vault-copy">Something is sealed in here. Only the right code opens it.</p>
+
+        <pre class="vault-cipher" aria-label="Encrypted payload">{vault.ct}</pre>
+
+        <form class="vault-form" data-vault-form autocomplete="off">
+          <label class="vault-label" for="vault-code">Code</label>
+          <div class="vault-row">
+            <input
+              id="vault-code"
+              class="vault-input"
+              name="code"
+              type="text"
+              spellcheck="false"
+              autocapitalize="off"
+              required
+            />
+            <button class="vault-btn" type="submit">Unlock</button>
+          </div>
+        </form>
+
+        <p class="vault-status" data-vault-status role="status" aria-live="polite"></p>
+        <pre class="vault-flag" data-vault-flag hidden></pre>
+      </section>
+    </main>
+
+    <script type="application/json" id="vault-data" set:html={JSON.stringify(vault)}></script>
+    <script>
+      const vault = JSON.parse(document.getElementById("vault-data")!.textContent!);
+      const form = document.querySelector<HTMLFormElement>("[data-vault-form]")!;
+      const status = document.querySelector<HTMLElement>("[data-vault-status]")!;
+      const out = document.querySelector<HTMLElement>("[data-vault-flag]")!;
+      const button = form.querySelector<HTMLButtonElement>("button")!;
+      const fromB64 = (s: string) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
+
+      async function unlock(code: string): Promise<string> {
+        const base = await crypto.subtle.importKey(
+          "raw",
+          new TextEncoder().encode(code),
+          "PBKDF2",
+          false,
+          ["deriveKey"]
+        );
+        const key = await crypto.subtle.deriveKey(
+          { name: "PBKDF2", hash: "SHA-256", salt: fromB64(vault.salt), iterations: vault.iter },
+          base,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["decrypt"]
+        );
+        const plain = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: fromB64(vault.iv) },
+          key,
+          fromB64(vault.ct)
+        );
+        return new TextDecoder().decode(plain);
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const code = String(new FormData(form).get("code") ?? "").trim();
+        if (!code) return;
+
+        button.disabled = true;
+        out.hidden = true;
+        status.className = "vault-status";
+        status.textContent = "Deriving key...";
+
+        try {
+          out.textContent = await unlock(code);
+          out.hidden = false;
+          status.classList.add("is-ok");
+          status.textContent = "Unlocked.";
+        } catch {
+          status.classList.add("is-bad");
+          status.textContent = "Wrong code.";
+        } finally {
+          button.disabled = false;
+        }
+      });
+    </script>
+
+    <style>
+      .vault {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 2rem 1.25rem;
+      }
+      .vault-card {
+        width: min(100%, 36rem);
+        padding: 2rem;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        box-shadow: var(--shadow);
+      }
+      .vault-kicker {
+        margin: 0;
+        color: var(--pink-300);
+        font-weight: 800;
+        letter-spacing: 0.08em;
+      }
+      .vault-title {
+        margin: 0.25rem 0 0.5rem;
+        font-family: var(--display);
+        font-weight: 400;
+        font-size: clamp(1.8rem, 6vw, 2.6rem);
+        line-height: 1.1;
+      }
+      .vault-copy {
+        margin: 0 0 1.25rem;
+        color: var(--muted);
+      }
+      .vault-cipher,
+      .vault-flag {
+        margin: 0 0 1.25rem;
+        padding: 0.85rem 1rem;
+        border-radius: 12px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.85rem;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      .vault-cipher {
+        color: var(--muted);
+        background: rgba(0, 0, 0, 0.28);
+        border: 1px dashed var(--line);
+      }
+      .vault-flag {
+        margin: 1rem 0 0;
+        color: var(--ink);
+        font-size: 1rem;
+        font-weight: 700;
+        background: rgba(217, 53, 125, 0.14);
+        border: 1px solid var(--line-strong);
+      }
+      .vault-label {
+        display: block;
+        margin-bottom: 0.4rem;
+        font-weight: 700;
+      }
+      .vault-row {
+        display: flex;
+        gap: 0.6rem;
+      }
+      .vault-input {
+        flex: 1;
+        min-width: 0;
+        padding: 0.7rem 0.9rem;
+        color: var(--ink);
+        font: inherit;
+        background: var(--bg-2);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .vault-input:focus {
+        outline: none;
+        border-color: var(--pink-500);
+      }
+      .vault-btn {
+        padding: 0.7rem 1.2rem;
+        color: #fff;
+        font: inherit;
+        font-weight: 800;
+        background: linear-gradient(135deg, var(--pink-600), var(--red-700));
+        border: 0;
+        border-radius: 10px;
+        cursor: pointer;
+      }
+      .vault-btn:disabled {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      .vault-status {
+        min-height: 1.5em;
+        margin: 0.9rem 0 0;
+        color: var(--muted);
+      }
+      .vault-status.is-ok {
+        color: #7ee2a8;
+      }
+      .vault-status.is-bad {
+        color: var(--pink-300);
+      }
+    </style>
+  </body>
+</html>
